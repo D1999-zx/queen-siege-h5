@@ -136,8 +136,8 @@ function drawLobby(){
  $$('#roster button').forEach((el,j)=>el.setAttribute('aria-pressed',String(j===role)));
  $('stages').innerHTML=c.levels.map((name,j)=>'<button data-stage="'+j+'" aria-pressed="'+(j===stage)+'"><small>'+(progress[stageKey(role,j)]?'✓ ':'')+'0'+(j+1)+' · '+challenges[j]+'</small>'+name+'</button>').join('');
  $$('#stages button').forEach((b,j)=>b.onclick=()=>{stage=j;keepChoice();drawLobby();audioOn();sfx('select')});
- $('reward').disabled=!p;$('reward').onclick=()=>openMovie(role,stage);
- $('reward').innerHTML=icon('play')+(p?'点击回看': '通关解锁')+(stage===2?'互动影片':'短片')+'《'+c.films[stage]+'》';
+ $('reward').disabled=!p&&stage!==2;$('reward').onclick=()=>openMovie(role,stage);
+ $('reward').innerHTML=icon('play')+(p?'点击回看':stage===2?'直接体验':'通关解锁')+(stage===2?'互动视频':'短片')+'《'+c.films[stage]+'》';
  preloadVoice(role);
 }
 function chooseRole(j){
@@ -177,12 +177,14 @@ function completeStage(demo){
  root.querySelector('p').textContent=demo?'可直接观看剧情，演示不计入战绩':storageOK?'“'+cueLines[c.key][13]+'”':'浏览器限制存储，进度仅本次有效';
  $('record').hidden=demo;$('history').hidden=demo;$('nextDemo').hidden=!demo||stage===2;
  $('again').textContent=demo?'挑战本关':'重打本关';
- $('watch').innerHTML=icon('play')+(demo?'观看':old?'回看':'新解锁')+(stage===2?'互动片':'短片')+'《'+c.films[stage]+'》';
+ $('watch').innerHTML=icon('play')+(demo?'观看':old?'回看':'新解锁')+(stage===2?'互动视频':'短片')+'《'+c.films[stage]+'》';
+ $('storyExtra').hidden=stage===2;$('storyExtra').innerHTML=icon('play')+'互动视频 · '+c.films[2]+' ›';
  $('advance').textContent=stage<2?'挑战下一关 · '+c.levels[stage+1]+'  ›':'进入女王影集  ›';
  return progress[key]?.best
 }
 function showEntry(){
- if(query.get('view')==='demo')skipStage();
+ if(['cinema','interactive'].includes(query.get('view'))){home();stories.enter(role,query.get('view')==='interactive',true)}
+ else if(query.get('view')==='demo')skipStage();
  else if(query.get('view')==='album')openShelf();
  else if(!query.has('layout')&&!['battle','armor','break','layout'].includes(query.get('view')))home()
 }
@@ -201,7 +203,7 @@ async function initCast(){
  $('advance').onclick=()=>{if(stage===2)openShelf();else{stage++;startBattle()}};
  let origin;$('lobby').onpointerdown=e=>{origin=e.clientX};
  $('lobby').onpointerup=e=>{if(e.target.closest('button')||origin==null)return;let dx=e.clientX-origin;if(Math.abs(dx)>54)chooseRole(role-Math.sign(dx));origin=null};
- bindPlayer();syncButtons();preloadVoice(role)
+ bindPlayer();stories.bind();syncButtons();preloadVoice(role)
 }
 
 let movieRecord,movieRole=0,movieStage=0,playId=0,shelfScroll=0;
@@ -209,18 +211,19 @@ function openShelf(restore=false){
  stopVoice();mode='album';layers('album');$('ending').hidden=true;
  $('albumCount').textContent=Object.keys(progress).length+' / 9';
  $('shelf').innerHTML=cast.map((c,i)=>'<section><h3>'+c.name+'<small>'+c.realm+'</small></h3><div class="shelfRow">'+c.levels.map((n,j)=>{
-  const p=progress[stageKey(i,j)],seen=(p?.seen||0),tag=j===2?'互动 '+((seen&1)+(seen>>1))+'/2':'短片';
-  return '<button data-film="'+i+j+'" class="'+(p?'lit':'locked')+'"><i><em>'+tag+'</em><b>'+(p?icon('play'):'<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>')+'</b></i><strong>'+c.films[j]+'</strong><small>'+(p?'播放影片':'挑战第 '+(j+1)+' 关 ›')+'</small></button>'
+  const p=progress[stageKey(i,j)],seen=(p?.seen||0),tag=j===2?(p?'互动 '+((seen&1)+(seen>>1))+'/2':'互动试看'):'短片';
+  return '<button data-film="'+i+j+'" class="'+(p?'lit':j===2?'sample':'locked')+'"><i><em>'+tag+'</em><b>'+(p||j===2?icon('play'):'<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>')+'</b></i><strong>'+c.films[j]+'</strong><small>'+(p?'播放影片':j===2?'体验互动视频 ›':'挑战第 '+(j+1)+' 关 ›')+'</small></button>'
  }).join('')+'</div></section>').join('')+'<p>'+(storageOK?'通关后收藏影片，进度保存在当前浏览器。':'当前浏览器限制存储，关闭后进度会丢失。')+'</p>';
  $$('#shelf button').forEach((b,k)=>{
-  const i=Math.floor(k/3),j=k%3;background(b.firstChild,poster(i,j));
+  const i=Math.floor(k/3),j=k%3;background(b.firstChild,j===2?stories.cover(i):poster(i,j));
   b.onclick=()=>{
-   if(progress[stageKey(i,j)])openMovie(i,j);
+   if(j===2||progress[stageKey(i,j)])openMovie(i,j);
    else{role=i;stage=j;keepChoice();home();$('start').focus({preventScroll:true})}
   }
  });$('shelf').scrollTop=restore===true?shelfScroll:0
 }
 function openMovie(i,j){
+ if(j===2){stories.enter(i,true);return}
  movieRecord=mode==='won'&&demoRecord?demoRecord:progress[stageKey(i,j)];
  if(!movieRecord)return;
  fromTheatre=mode;movieRole=i;movieStage=j;shelfScroll=$('shelf').scrollTop;
@@ -242,16 +245,11 @@ function playClip(idx){
 function movieEnd(){
  if(mode!=='movie')return;
  const idx=clipIndex,c=cast[movieRole],area=$('decisions');
- const record=movieRecord;
- if(idx>=3){record.seen|=(1<<(idx-3));if(record!==demoRecord)save()}
  $('captions').textContent='';$('videoCenter').hidden=true;area.hidden=false;
- if(idx===2){
-  area.innerHTML='<h3>你想怎么回应？</h3>'+c.choices.map((line,j)=>'<button class="alt choice" data-pick="'+j+'">'+line+((record.seen&(1<<j))?'　✓':'')+'</button>').join('');
-  $$('.choice').forEach((e,j)=>e.onclick=()=>playClip(j+3))
- }else{
-  area.innerHTML='<h3>'+c.films[idx]+' · 完</h3><button class="primary" id="alternative">'+(idx>=3?'改选 · '+c.choices[4-idx]:'再看一次')+'</button><button class="alt" id="videoReturn">'+(fromTheatre==='won'?'返回结算':fromTheatre==='album'?'返回影集':'返回选角')+'</button>';
-  $('alternative').onclick=()=>playClip(idx>=3?7-idx:idx);$('videoReturn').onclick=closeMovie
- }
+ const back=fromTheatre==='won'?'返回结算':fromTheatre==='album'?'返回影集':'返回选角';
+ area.innerHTML='<h3>'+c.films[idx]+' · 完</h3><button class="primary" id="moreStory">互动视频 · '+c.films[2]+' ›</button><div class="row"><button class="alt" id="alternative">再看一次</button><button class="alt" id="videoReturn">'+back+'</button></div>';
+ $('moreStory').onclick=()=>{const i=movieRole;closeMovie();stories.enter(i,true)};
+ $('alternative').onclick=()=>playClip(idx);$('videoReturn').onclick=closeMovie
 }
 function bindPlayer(){
  const v=$('player'),slider=$('seek');

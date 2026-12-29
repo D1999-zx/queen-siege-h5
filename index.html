@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#110f21">
-<title>攻陷女王 · 三境之约 V1.3</title>
+<title>攻陷女王 · 三境之约 V1.4</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="queen.css?v=13">
-<link rel="stylesheet" href="campaign.css?v=13">
+<link rel="stylesheet" href="queen.css?v=14">
+<link rel="stylesheet" href="campaign.css?v=14">
+<link rel="stylesheet" href="interactive.css?v=14">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
@@ -66,7 +67,7 @@
   <h1>攻陷女王</h1>
   <p>“这朵玫瑰，归你了。”</p>
   <div id="record"></div>
-  <button id="watch" class="primary"></button><div class="endbuttons"><button id="toHome" class="alt">返回选角</button><button id="history" class="alt">破甲回放</button><button class="alt" id="nextDemo" hidden>演示下一关</button><button class="alt" id="again">重打本关</button></div><button id="advance"></button>
+  <button id="watch" class="primary"></button><button id="storyExtra" hidden>互动视频</button><div class="endbuttons"><button id="toHome" class="alt">返回选角</button><button id="history" class="alt">破甲回放</button><button class="alt" id="nextDemo" hidden>演示下一关</button><button class="alt" id="again">重打本关</button></div><button id="advance"></button>
  </div>
 </div>
 <section id="cut" hidden aria-label="破甲特写" role="dialog" aria-modal="true">
@@ -80,6 +81,7 @@
  <div class="stageArt"><img id="keyArt" alt=""><div class="dust"></div></div>
  <header class="bar">
   <div class="logo"><svg><use href="#i-crown"/></svg>攻陷女王</div>
+  <button id="storyEntry"><svg><use href="#i-play"/></svg>互动视频</button>
   <button id="openAlbum"><svg><use href="#i-play"/></svg>影集 <span id="total">0/9</span></button>
   <button id="music" class="circle" aria-label="声音"></button>
  </header>
@@ -97,7 +99,7 @@
 </section>
 <section id="album" class="layer" hidden aria-label="女王影集">
  <header class="bar"><button class="circle" id="albumBack" aria-label="返回选角"><svg><use href="#i-left"/></svg></button>
- <h2>女王影集</h2><strong id="albumCount"></strong></header>
+ <h2>女王影集</h2><button id="albumStories">互动视频 ›</button><strong id="albumCount"></strong></header>
  <div id="shelf"></div>
 </section>
 <section id="theatre" class="layer" hidden aria-label="剧情影片">
@@ -110,10 +112,43 @@
  <div class="playbar"><button id="moviePlay" aria-label="暂停"></button><input type="range" min="0" max="6.5" step=".01" value="0" id="seek" aria-label="影片进度"><span id="elapsed"></span><button id="replay" aria-label="重播"><svg><use href="#i-restart"/></svg></button></div>
 </section>
 
+<section id="storyRoom" class="layer" hidden aria-label="互动视频放映厅">
+ <img id="coverArt" alt="">
+ <header class="bar"><button class="circle" id="roomBack" aria-label="返回"><svg><use href="#i-left"/></svg></button><h2>互动视频</h2><button id="roomAudio" class="circle" aria-label="影片声音"></button></header>
+ <div class="bill">
+  <div id="series"></div>
+  <h1 id="storyTitle"></h1>
+  <p id="hook"></p>
+  <div id="lineup"></div>
+  <button class="primary gold" id="screenNow"><svg><use href="#i-play"/></svg>开始互动</button>
+  <span id="storyCount"></span>
+ </div>
+</section>
+<section id="story" class="layer" hidden aria-label="互动视频播放器">
+ <video id="reel" playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>
+ <img id="still" alt="" hidden>
+ <div class="mist"></div>
+ <canvas id="magic"></canvas>
+ <header class="bar"><button class="circle" id="reelBack" aria-label="返回"><svg><use href="#i-left"/></svg></button>
+ <div class="reelTitle"><small id="part"></small><h2 id="reelName"></h2></div><button id="reelAudio" aria-label="影片声音"></button></header>
+ <button id="spot" hidden><i></i><b>✦</b></button>
+ <div id="stripPrompt">
+  <div id="dialogue" role="status"></div>
+  <button id="respond">直接选择 <svg><use href="#i-go"/></svg></button>
+ </div>
+ <div id="fork" hidden></div>
+ <div id="touchNote" hidden><button class="propAction" id="tapProp"></button><button id="repick">换个选择</button></div>
+ <div id="finishStory" hidden></div>
+ <div class="playbar" id="reelTools"><button id="reelPlay" aria-label="暂停"></button><input type="range" min="0" max="6.5" step=".01" value="0" id="reelSeek" aria-label="视频进度"><span id="reelTime"></span><button id="reelReplay" aria-label="重播"><svg><use href="#i-restart"/></svg></button></div>
+ <div id="filmNotice" hidden role="status"></div>
+ <button id="tryReel" hidden></button>
+</section>
+
 <div id="loading"><div class="rosette">✧</div><b>攻陷女王</b><p id="loadNote">正在集结军团…</p></div>
 </main>
-<script src="scene.js?v=13"></script>
-<script src="campaign.js?v=13"></script>
-<script src="game.js?v=13"></script>
+<script src="scene.js?v=14"></script>
+<script src="campaign.js?v=14"></script>
+<script src="interactive.js?v=14"></script>
+<script src="game.js?v=14"></script>
 </body>
 </html>
