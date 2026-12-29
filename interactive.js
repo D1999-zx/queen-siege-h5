@@ -33,10 +33,11 @@ const stories=(()=>{
   $('storyCount').textContent=(earned()&&storageOK?'已收藏':'本次体验')+'　'+tally()+' / 2 个结局';
   $$('#lineup button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===who)));
  }
- function stop(){
+ function stop(keepFrame=false){
   seq++;clearTimeout(wait);cancelAnimationFrame(paintId);
   v.onended=v.onplaying=v.onpause=v.ontimeupdate=v.onwaiting=v.onerror=v.onloadedmetadata=null;
-  v.pause();v.removeAttribute('src');v.removeAttribute('poster');v.load();
+  v.pause();$('still').onload=null;
+  if(!keepFrame){v.removeAttribute('src');v.removeAttribute('poster');v.load()}
   $('magic').hidden=true;$('filmNotice').hidden=true;$('tryReel').hidden=true
  }
  function room(){
@@ -76,7 +77,12 @@ const stories=(()=>{
   $('dialogue').textContent='';$('respond').hidden=kind!=='intro';
   $('touchNote').hidden=$('spot').hidden=kind!=='object';
   $('fork').hidden=kind!=='choose';$('finishStory').hidden=kind!=='done';
-  $('still').hidden=kind!=='choose'&&kind!=='done';
+  $('still').hidden=true;
+  if(kind==='choose'||kind==='done'){
+   const img=$('still');
+   img.onload=()=>{img.hidden=false};
+   if(img.complete&&img.naturalWidth)img.hidden=false
+  }
   $('tryReel').hidden=$('filmNotice').hidden=true;
   $('reelPlay').innerHTML=icon('pause');$('reelSeek').value=0;$('reelTime').textContent='0:00 / 0:06';
   if(kind==='intro'||kind==='choose')header(kind==='intro'?'互动视频 · 序幕':'第一步 · 选择剧情',info().films[2]);
@@ -90,7 +96,8 @@ const stories=(()=>{
   return [x,y,w,h]
  }
  function showChoices(){
-  stop();display('choose');$('still').src=media(cover(who));
+  if(phase==='done')$('still').src=media(cover(who));
+  stop(true);display('choose');
   const used=book().seen;
   $('fork').innerHTML='<p>'+plot().hint+'</p><div class="paths">'+plot().paths.map(([label],i)=>
    '<button class="option" data-pick="'+i+'"><i></i><b>'+label+'</b><span>'+(used&(1<<i)?'✓ 已看':'选择 ›')+'</span></button>').join('')+
@@ -104,7 +111,7 @@ const stories=(()=>{
  function done(){
   const r=book();r.seen|=1<<branch;
   if(earned())save();
-  stop();display('done');$('still').src=finalPoster();
+  stop(true);display('done');
   const msg=earned()&&storageOK?'已收藏':'本次已看';
   $('finishStory').innerHTML='<small>'+msg+'　'+tally()+' / 2 个结局</small><h2>'+info().films[3+branch]+'</h2>'+
     '<button id="otherPath" class="primary">试试另一条路 · '+plot().paths[1-branch][0]+'</button>'+
@@ -162,6 +169,8 @@ const stories=(()=>{
   v.onpause=()=>{if(valid()&&!v.ended&&!v.error&&!v.loop&&v.currentTime<v.duration-.02){update();manual('继续播放',run)}};
   v.onended=()=>{if(valid()&&!v.loop){if(kind==='intro')showChoices();else done()}};
   v.onerror=()=>{if(valid()&&v.getAttribute('src'))manual('视频加载失败，点此重试',()=>start(kind,pick))};
+  // Keep the last decoded frame under the overlay until the still is ready.
+  $('still').src=kind==='ending'?finalPoster():media(cover(who));
   v.src=media(uri);buffer();run();
   if(hit)spark()
  }
