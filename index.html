@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#110f21">
-<title>攻陷女王 · 绯月之战 V1.1</title>
+<title>攻陷女王 · 三境之约 V1.2</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="queen.css?v=11">
+<link rel="stylesheet" href="queen.css?v=12">
+<link rel="stylesheet" href="campaign.css?v=12">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
@@ -33,7 +34,7 @@
    <div class="right"><button class="circle" id="sound" aria-label="音效"><svg><use href="#i-sound"/></svg></button>
    <button class="circle" id="pause" aria-label="暂停与布局"><svg><use href="#i-pause"/></svg></button></div>
   </div>
-  <div id="tip">点击任一路派兵，长按连续出击</div>
+  <div id="speech" hidden aria-live="polite"></div><div id="tip">点击任一路派兵，长按连续出击</div>
 </section>
 <div id="battle" aria-label="三路战场">
  <div class="rim"><i></i></div>
@@ -65,7 +66,7 @@
   <h1>攻陷女王</h1>
   <p>“这朵玫瑰，归你了。”</p>
   <div id="record"></div>
-  <div class="endbuttons"><button id="history" class="alt">破甲回放</button><button class="primary" id="again">再战一局</button></div>
+  <button id="watch" class="primary"></button><div class="endbuttons"><button id="toHome" class="alt">返回选角</button><button id="history" class="alt">破甲回放</button><button class="alt" id="again">重打本关</button></div><button id="advance"></button>
  </div>
 </div>
 <section id="cut" hidden aria-label="破甲特写" role="dialog" aria-modal="true">
@@ -75,9 +76,44 @@
  <h2 id="filmTitle"></h2><div id="filmLine"></div></div>
  <div class="filmFoot"><span id="filmState"></span><span id="filmTrack"><i></i></span><button id="filmSkip">跳过 <svg><use href="#i-go"/></svg></button></div>
 </section>
+<section id="lobby" class="layer" hidden aria-label="选择女王与关卡">
+ <div class="stageArt"><img id="keyArt" alt=""><div class="dust"></div></div>
+ <header class="bar">
+  <div class="logo"><svg><use href="#i-crown"/></svg>攻陷女王</div>
+  <button id="openAlbum"><svg><use href="#i-play"/></svg>影集 <span id="total">0/9</span></button>
+  <button id="music" class="circle" aria-label="声音"></button>
+ </header>
+ <button class="switch" id="backRole" aria-label="上一位女王"><svg><use href="#i-left"/></svg></button>
+ <button class="switch" id="nextRole" aria-label="下一位女王"><svg><use href="#i-left"/></svg></button>
+ <div class="picker">
+  <div class="signature" id="realm"></div>
+  <h1 id="queen"></h1>
+  <p id="power"></p>
+  <div class="profiles" id="roster"></div>
+  <div id="stages"></div>
+  <button id="reward"></button>
+  <button class="primary gold" id="start">开始挑战 <svg><use href="#i-go"/></svg></button>
+ </div>
+</section>
+<section id="album" class="layer" hidden aria-label="女王影集">
+ <header class="bar"><button class="circle" id="albumBack" aria-label="返回选角"><svg><use href="#i-left"/></svg></button>
+ <h2>女王影集</h2><strong id="albumCount"></strong></header>
+ <div id="shelf"></div>
+</section>
+<section id="theatre" class="layer" hidden aria-label="剧情影片">
+ <video id="player" playsinline webkit-playsinline preload="metadata" disablepictureinpicture></video>
+ <div class="veil"></div>
+ <header class="bar"><button class="circle" id="movieBack" aria-label="返回"><svg><use href="#i-left"/></svg></button><h2 id="movieName"></h2><button class="circle" id="filmSound" aria-label="声音"></button></header>
+ <button id="videoCenter" class="circle" aria-label="播放" hidden><svg><use href="#i-play"/></svg></button>
+ <div id="captions"></div>
+ <div id="decisions" hidden></div>
+ <div class="playbar"><button id="moviePlay" aria-label="暂停"></button><input type="range" min="0" max="6.5" step=".01" value="0" id="seek" aria-label="影片进度"><span id="elapsed"></span><button id="replay" aria-label="重播"><svg><use href="#i-restart"/></svg></button></div>
+</section>
+
 <div id="loading"><div class="rosette">✧</div><b>攻陷女王</b><p id="loadNote">正在集结军团…</p></div>
 </main>
-<script src="scene.js?v=11"></script>
-<script src="game.js?v=11"></script>
+<script src="scene.js?v=12"></script>
+<script src="campaign.js?v=12"></script>
+<script src="game.js?v=12"></script>
 </body>
 </html>

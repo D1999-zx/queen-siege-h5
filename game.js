@@ -23,7 +23,7 @@ const pieces=[
 'M202 1402 L295 1255 358 1150 410 1132 409 1080 Q506 1029 576 1095 L615 1093 640 1047 679 1083 704 1103 780 1062 811 1159 882 1284 925 1402Z',
 'M358 730 L386 692 414 668 540 679 698 710 848 698 864 729 883 775 892 823 Q889 887 824 940 L804 1018 Q800 985 773 978 L743 995 756 954 Q704 967 661 997 L650 1037 632 1002 Q581 965 541 957 L546 998 Q480 936 430 1017 L399 938 377 888Z'
 ].map(p=>new Path2D(p));
-const patches=new Path2D('M447 332 L543 304 662 269 711 312 672 402 648 483 559 480 475 402Z');
+const faceMask=new Path2D('M449 332 Q461 269 542 265 L659 252 Q724 260 699 356 L653 455 Q614 511 563 477 L488 419Z');
 const rects=[[0,0,416,378],[418,0,416,389],[837,0,417,388],[41,383,336,404],[447,391,353,395],[872,392,342,394],[40,801,343,449],[444,793,364,459],[844,931,404,294]];
 const sprites=[];
 function cropSprites(){
@@ -45,18 +45,19 @@ let towers,army,selected,mana,elapsed,started,mode='boot',historyLog,elapsedAll=
 let focus=-1,highlight=-1,until=0,hold=null,nextDeploy=0,fxList=[],boltList=[],toastTimer,viewSet=null,viewIdx=0,uiFrom='play',viewButton,previousFrame=0;
 let G={w:0,h:0,bh:0,by:0,hh:0,ratio:1},lastPaint='',nextBlink=2.9,blinkEnd=0;
 function paint(mask=wear(),eyes=false){
- const key=mask.map(Number).join('')+eyes;
+ const pose=eyes?'blink':currentPose();const key=role+mask.map(Number).join('')+pose;
  if(key===lastPaint)return;lastPaint=key;
  pic.drawImage(assets.gown,0,0);
  for(let i of [0,4,1,2,3])if(mask[i]){
   pic.save();pic.clip(pieces[i]);pic.drawImage(assets.armor,0,0);pic.restore();
  }
- if(eyes){pic.save();pic.clip(patches);pic.drawImage(assets.blink,0,0);pic.restore()}
+ if(pose){pic.save();pic.clip(faceMask);const face=assets[pose];pic.drawImage(face,face.width===500?320:0,face.width===500?160:0);pic.restore()}
 }
 function size(){
  const w=game.clientWidth,h=game.clientHeight,dpr=Math.min(devicePixelRatio||1,2.25);
  const deck=$('orders').getBoundingClientRect().height;
  const hh=Math.round(Math.min(h*layout/100,h-deck-144));
+ game.style.setProperty('--heroHeight',hh+'px');
  game.style.gridTemplateRows=hh+'px 1fr calc(var(--deck) + var(--safe))';
  const bh=$('battle').clientHeight;
  const pw=Math.max(hh*.8,Math.min(w,hh*.867)),ph=pw*1.25;G={w,h,bh,by:hh,hh,ratio:dpr,pw,ph,pad:(w-pw)*.5};
@@ -110,10 +111,10 @@ function menus(){
  $('pause').onclick=()=>{if(!breaking)menu()};
  $('inspect').onclick=()=>{if(!breaking)compare('preview')};
  $('close').onclick=()=>dismiss();
- $('sound').onclick=()=>{muted=!muted;cache('silent',+muted);soundIcon();audioOn();sfx('select');tell(muted?'音效已关':'音效已开',700)};
- $('again').onclick=reset;$('history').onclick=()=>compare('history');
+ $('sound').onclick=toggleSound;
+ $('again').onclick=startBattle;$('history').onclick=()=>compare('history');
  document.addEventListener('visibilitychange',()=>{
-   hold=null;if(!document.hidden)return;
+   hold=null;if(!document.hidden)return;if(mode==='movie')$('player').pause();if(!breaking)stopVoice();
    if(breaking)film.pause(true);else if(mode==='play'&&started)menu();
  });
  addEventListener('blur',()=>hold=null);
@@ -127,20 +128,20 @@ function menus(){
   }
   return
  }
- if(e.key==='Escape'){if(mode==='play')menu();else if(mode==='modal')dismiss()}
+ if(e.key==='Escape'){if(mode==='play')menu();else if(mode==='modal')dismiss();else if(mode==='movie')closeMovie();else if(mode==='album')home()}
  if(mode!=='play'||e.repeat)return;
  if(['1','2','3'].includes(e.key)){audioOn();deploy(+e.key-1,true)}
  });
  soundIcon();film.bind();
 }
 function choose(i){
- if(mode!=='play'||breaking)return;
- audioOn();selected=i;update(true);sfx('select');tell(jobs[i].name+' · '+jobs[i].desc,660);
+ if(mode!=='play'||breaking||endingAt)return;
+ audioOn();selected=i;react(1+i);update(true);sfx('select');
 }
 let hudMemo='';
 function update(force=false){
  const gone=historyLog.length-1,clock=timeString(elapsed);
- let key=[selected,Math.floor(mana),clock,gone,focus,started,army.map(u=>u.lane).join(''),towers.map(t=>t.hp)].join(':');
+ let key=[selected,Math.floor(mana),clock,gone,focus,started,elapsed<powerUntil,army.map(u=>u.lane).join(''),towers.map(t=>t.hp)].join(':');
  if(!force&&hudMemo===key)return;
  hudMemo=key;
  $('count').textContent=gone+' / 5';
@@ -150,6 +151,8 @@ function update(force=false){
  $('tip').hidden=started;
  const enemy=front(focus);
  $('feed').textContent=gone===5?'全线攻破':!started?'击破 5 座守塔':enemy&&army.some(u=>u.lane===focus)?'进攻 · '+enemy.name:'还剩 '+(5-gone)+' 座塔';
+ if(!started)$('feed').textContent=jobs[selected].name+' · '+jobs[selected].desc;
+ if(elapsed<powerUntil&&gone<5){$('feed').textContent='✦ '+person().power;$('feed').style.color=person().tint}else $('feed').style.color='';
  $$('.card').forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===selected));b.classList.toggle('low',mana<jobs[i].cost)});
  for(let i=0;i<3;i++){
  const target=front(i),b=$('road'+i);
@@ -159,8 +162,9 @@ function update(force=false){
  towers.forEach(t=>{$('mark'+t.id).hidden=!alive(t);$('hp'+t.id).style.transform='scaleX('+Math.max(t.hp,0)/t.max+')';$('mark'+t.id).classList.toggle('hit',focus===t.lane&&front(focus)===t)})
 }
 function reset(){
+ stopVoice();castReset();
  army=[];queue=[];boltsReset();selected=0;mana=100;elapsed=0;elapsedAll=0;focus=-1;highlight=-1;nextBlink=2.9;blinkEnd=0;nextDeploy=0;until=0;hold=null;started=false;orders=0;
- towers=specs.map(([name,lane,x,s,hp,color,line,spots],id)=>({id,name,lane,x,s,hp,max:hp,color,line,spots,last:-9,delay:.55}));
+ towers=specs.map(([name,lane,x,s,hp,color,line,spots],id)=>makeTower({id,name,lane,x,s,hp,max:hp,color,line,spots,last:-9,delay:.55}));
  historyLog=[{mask:wear(),name:'初始战甲'}];viewSet=null;breaking=null;endingAt=0;
  $('ending').hidden=true;$('modal').hidden=true;$('modal').className='';$('portrait').style.transform='';tell('');
  mode='play';size();update(true);paint();drawBoard();drawFx(0);
@@ -169,10 +173,10 @@ function boltsReset(){boltList=[];fxList=[]}
 function deploy(i,manual=false){
  if(mode!=='play'||breaking||endingAt)return;
  const t=front(i);if(!t){if(manual)tell('这一路已攻破');return}
- if(!started){started=true;nextBlink=3.6}
+ if(!started){started=true;nextBlink=3.6;react(4)}
  const j=jobs[selected];
  if(manual){focus=i;highlight=t.id;until=elapsedAll+.62;update(true)}
- if(mana<j.cost){if(manual)tell('魔力回复中，长按可自动出兵',780);return}
+ if(mana<j.cost){if(manual)react(5);if(manual)tell('魔力回复中，长按可自动出兵',780);return}
  if(elapsedAll<nextDeploy&&!manual)return;
  if(army.filter(u=>u.lane===i).length>=3){if(manual)tell('这一路已满员',580);return}
  focus=i;highlight=t.id;until=elapsedAll+.43;
@@ -182,7 +186,7 @@ function deploy(i,manual=false){
 }
 function strike(t,u){
  const dmg=u.dmg+(u.kind===1&&t.id===3?6:0);
- t.hp=Math.max(0,t.hp-dmg);t.last=elapsedAll;
+ t.hp=Math.max(0,t.hp-dmg);if(t.hp>0)react(7);t.last=elapsedAll;
  highlight=t.id;until=elapsedAll+.22;
  const at=t.spots[Math.floor(Math.random()*t.spots.length)];
  burst(t.x,(t.lane+.44)/3,t.color,6,false);
@@ -203,12 +207,12 @@ function sim(dt){
  if(elapsedAll>=nextBlink){blinkEnd=elapsedAll+.135;nextBlink=elapsedAll+3.3+Math.random()*2}
  if(started&&!endingAt){
   if(towers.some(alive))elapsed+=dt;
-  mana=Math.min(100,mana+dt*8);
+  mana=Math.min(100,mana+dt*8);powerTick();
   if(hold&&elapsedAll>=hold.at){deploy(hold.i);if(hold)hold.at=elapsedAll+.12}
   for(let u of army){
    const t=front(u.lane);
    if(!t){u.x+=dt*2.2;continue}
-   u.delay-=dt;u.swing-=dt;u.hit-=dt;u.slow-=dt;
+   if(u.chill>0)u.chill-=dt;if(u.burn>0)u.burn-=dt;u.delay-=dt*(u.chill>0?.56:1);u.swing-=dt;u.hit-=dt;u.slow-=dt;
    const buddies=army.filter(v=>v!==u&&v.lane===u.lane&&v.no<u.no&&v.kind===u.kind&&v.hp>0).length;
    const stop=Math.max(.205,t.x-u.range-Math.min(2,buddies)*.087);
    if(u.x<stop)u.x=Math.min(stop,u.x+u.speed*dt*(u.slow>0?.58:1));
@@ -227,7 +231,7 @@ function sim(dt){
     t.delay=[.92,1,.86,.96,.97][t.id];
     for(let u of foes.slice(0,t.id===1?2:1)){
      u.hp-=[14,24,28,19,27][t.id];u.hit=.12;
-     if(t.id===0)u.slow=.6;
+     if(t.id===0)u.slow=Math.max(u.slow,.6);
      if(t.id===3)u.x=Math.max(.14,u.x-.05);
      boltList.push({lane:i,from:t.x-.02,to:u.x,life:.23,total:.23,color:t.color});
      if(u.hp<=0)burst(u.x,(i+.56)/3,'#a5d5ff',7,false)
@@ -278,6 +282,7 @@ function drawBoard(){
   if(u.hit>0)b.globalAlpha=.64;
   const sw=scale*sp.width/sp.height;
   b.drawImage(sp,x-sw/2,y-scale*.55-bob,sw,scale);
+  if(u.chill>0||u.burn>0){b.save();b.translate(x,y);b.strokeStyle=person().tint;b.shadowBlur=6;b.shadowColor=person().tint;b.lineWidth=1.7;b.globalAlpha=Math.min(1,(u.chill||u.burn)*2.6);b.beginPath();for(let a=0;a<6;a++){const th=a*Math.PI/3+elapsedAll*.68;b.lineTo(Math.sin(th)*scale*.58,Math.cos(th)*scale*.58)}b.closePath();b.stroke();b.restore()}
   b.fillStyle='#120a27';b.fillRect(x-scale*.28,y-scale*.655,scale*.56,4);
   b.fillStyle=u.slow>0?'#68e9ff':'#95eead';b.fillRect(x-scale*.28+1,y-scale*.655+1,(scale*.56-2)*u.hp/jobs[u.kind].hp,2);
   b.restore()
@@ -348,21 +353,21 @@ function frame(now){
 }
 function end(){
  mode='won';hold=null;sfx('win');$('ending').hidden=false;
- const high=Number(cache('best'));
- if(!high||elapsed<high)cache('best',elapsed);
+ const high=completeStage();
  $('record').textContent='用时 '+elapsed.toFixed(1)+' 秒　·　出兵 '+orders+' 次　·　最快 '+Math.min(elapsed,high||elapsed).toFixed(1)+' 秒';
 }
 const content=$('panelContent');
 function openPanel(kind){
  if(mode!=='modal'){viewButton=document.activeElement;uiFrom=mode}
- mode='modal';hold=null;$('modal').hidden=false;$('modal').className=kind;tell('');
+ stopVoice();mode='modal';hold=null;$('modal').hidden=false;$('modal').className=kind;tell('');
  $('panel').scrollTop=0;
 }
 function menu(){
  openPanel('menu');
  content.innerHTML='<h2 id="panelTitle">战斗暂停</h2><b>角色画面占比</b><div class="row">'+layouts.map((r,i)=>'<button class="pick" data-ratio="'+r+'" aria-pressed="'+(layout===r)+'">'+['战场优先','均衡','角色优先'][i]+'<small>'+r+'%</small></button>').join('')+'</div><hr><p><b>点击派兵，长按连续出兵。</b>每次破甲会短暂停战，特写结束后自动继续。</p><p>剑士快攻，游侠远射，盾卫扛伤。魔力每秒回复 8，破塔再回 12。</p><div class="row"><button class="alt" id="preview">战甲与特写</button><button class="alt" id="restart">'+icon('restart')+'重新开局</button></div><button class="primary" id="resume">继续战斗</button>';
  $$('[data-ratio]').forEach(b=>b.onclick=()=>{layout=Number(b.dataset.ratio);size();dismiss();tell('角色区 '+Math.round(G.hh/G.h*100)+'% · 战场 '+G.bh+' px',900)});
- $('preview').onclick=()=>compare('preview');$('restart').onclick=reset;$('resume').onclick=dismiss;
+ content.insertAdjacentHTML('beforeend','<button class="leave" id="leave">退出本局，返回选角</button>');$('leave').onclick=home;
+ $('preview').onclick=()=>compare('preview');$('restart').onclick=startBattle;$('resume').onclick=dismiss;
 }
 function compare(type){
  openPanel('compare');
@@ -396,10 +401,11 @@ function dismiss(){
 }
 async function boot(){
  try{
+  readChoice();Object.assign(URLS,rolePaths(role));
   await Promise.all(Object.entries(URLS).map(([k,url])=>new Promise((resolve,reject)=>{
-   let i=assets[k]=new Image();i.onload=resolve;i.onerror=reject;i.src=url
+   let i=assets[k]=new Image();i.onload=resolve;i.onerror=reject;i.src=media(url)
   })));
-  menus();cropSprites();ready=true;reset();$('loading').hidden=true;
+  await initCast();menus();cropSprites();ready=true;reset();$('loading').hidden=true;showEntry();
   addEventListener('resize',size);new ResizeObserver(size).observe(game);
   if(query.get('view')==='armor')compare('preview');
   if(query.get('view')==='layout')menu();

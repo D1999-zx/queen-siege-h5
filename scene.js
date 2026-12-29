@@ -60,7 +60,7 @@ const film=(()=>{
  }
  function pause(value){
   if(!breaking)return;
-  breaking.paused=value;
+  breaking.paused=value;holdVoice(value);
   $('filmPause').innerHTML=icon(value?'play':'pause');
   $('filmPause').setAttribute('aria-label',value?'继续特写':'暂停特写');
   $('filmState').textContent=value?'特写已暂停':standby?'破甲回放':'战场暂停';
@@ -83,6 +83,7 @@ const film=(()=>{
   $('filmIndex').textContent=L[t.lane]+'   ·   '+String(after.filter(v=>!v).length).padStart(2,'0')+' / 05';
   $('filmTitle').textContent=t.name+'锁定';
   $('filmLine').textContent='“'+t.line+'”';
+  react(8+t.id);
   pause(false);
   if(document.hidden)pause(true);
   render(breaking)
@@ -107,6 +108,7 @@ const film=(()=>{
   if(!breaking)return;
   const next=standby?standby.events:queue;
   if(!abort&&next.length){begin(next.shift());return}
+  if(abort||breaking.age<1.58||standby)stopVoice();
   const saved=standby;
   $('cut').hidden=true;game.classList.remove('filming','rehearsal');
   breaking=null;standby=null;
