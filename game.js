@@ -64,7 +64,7 @@ function size(){
  for(let [c,z] of [[board,bh],[fx,h]]){
   c.canvas.width=Math.round(w*dpr);c.canvas.height=Math.round(z*dpr);c.setTransform(dpr,0,0,dpr,0,0);
  }
- if(ready){drawBoard();drawFx(0)}
+ if(ready){drawBoard();drawFx(0);if(breaking)film.render(breaking)}
 }
 function soundIcon(){
  $('sound').innerHTML=icon(muted?'mute':'sound');
@@ -97,7 +97,7 @@ function menus(){
  $$('.card').forEach((btn,i)=>btn.onclick=()=>choose(i));
  $$('.road').forEach((btn,i)=>{
   btn.onpointerdown=e=>{
-   if(mode!=='play'||e.button!==0||hold)return;e.preventDefault();
+   if(mode!=='play'||breaking||e.button!==0||hold)return;e.preventDefault();
    if(!front(i)){tell('这一路已攻破，换一路吧');return}
    audioOn();hold={i,id:e.pointerId,at:elapsedAll+.43};try{btn.setPointerCapture(e.pointerId)}catch{}
    deploy(i,true)
@@ -107,22 +107,34 @@ function menus(){
   btn.oncontextmenu=e=>e.preventDefault();
  });
  for(let k of ['pointerup','pointercancel'])addEventListener(k,e=>{if(hold?.id===e.pointerId)hold=null});
- $('pause').onclick=()=>menu();
- $('inspect').onclick=()=>compare('preview');
+ $('pause').onclick=()=>{if(!breaking)menu()};
+ $('inspect').onclick=()=>{if(!breaking)compare('preview')};
  $('close').onclick=()=>dismiss();
  $('sound').onclick=()=>{muted=!muted;cache('silent',+muted);soundIcon();audioOn();sfx('select');tell(muted?'音效已关':'音效已开',700)};
  $('again').onclick=reset;$('history').onclick=()=>compare('history');
- document.addEventListener('visibilitychange',()=>{hold=null;if(document.hidden&&mode==='play'&&started)menu()});
+ document.addEventListener('visibilitychange',()=>{
+   hold=null;if(!document.hidden)return;
+   if(breaking)film.pause(true);else if(mode==='play'&&started)menu();
+ });
  addEventListener('blur',()=>hold=null);
  addEventListener('keydown',e=>{
+ if(breaking){
+  if(e.key==='Tab'){
+   const buttons=Array.from($('cut').querySelectorAll('button')).filter(n=>getComputedStyle(n).visibility==='visible');
+   const i=buttons.indexOf(document.activeElement);e.preventDefault();buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus();
+  }else if(e.key==='Escape'||e.code==='Space'&&document.activeElement===$('filmPause')){
+   e.preventDefault();if(!e.repeat)film.pause(!breaking.paused)
+  }
+  return
+ }
  if(e.key==='Escape'){if(mode==='play')menu();else if(mode==='modal')dismiss()}
  if(mode!=='play'||e.repeat)return;
  if(['1','2','3'].includes(e.key)){audioOn();deploy(+e.key-1,true)}
  });
- soundIcon();
+ soundIcon();film.bind();
 }
 function choose(i){
- if(mode!=='play')return;
+ if(mode!=='play'||breaking)return;
  audioOn();selected=i;update(true);sfx('select');tell(jobs[i].name+' · '+jobs[i].desc,660);
 }
 let hudMemo='';
@@ -150,12 +162,12 @@ function reset(){
  army=[];queue=[];boltsReset();selected=0;mana=100;elapsed=0;elapsedAll=0;focus=-1;highlight=-1;nextBlink=2.9;blinkEnd=0;nextDeploy=0;until=0;hold=null;started=false;orders=0;
  towers=specs.map(([name,lane,x,s,hp,color,line,spots],id)=>({id,name,lane,x,s,hp,max:hp,color,line,spots,last:-9,delay:.55}));
  historyLog=[{mask:wear(),name:'初始战甲'}];viewSet=null;breaking=null;endingAt=0;
- $('ending').hidden=true;$('modal').hidden=true;$('modal').className='';$('reaction').className='';$('portrait').style.transform='';tell('');
+ $('ending').hidden=true;$('modal').hidden=true;$('modal').className='';$('portrait').style.transform='';tell('');
  mode='play';size();update(true);paint();drawBoard();drawFx(0);
 }
 function boltsReset(){boltList=[];fxList=[]}
 function deploy(i,manual=false){
- if(mode!=='play'||endingAt)return;
+ if(mode!=='play'||breaking||endingAt)return;
  const t=front(i);if(!t){if(manual)tell('这一路已攻破');return}
  if(!started){started=true;nextBlink=3.6}
  const j=jobs[selected];
@@ -176,22 +188,15 @@ function strike(t,u){
  burst(t.x,(t.lane+.44)/3,t.color,6,false);
  burst(at[0],at[1],t.color,4,true);
  fxList.push({type:'text',x:t.x-.08,y:(t.lane+.47)/3,life:.62,total:.62,color:'#ffda81',str:'−'+dmg});
+ sfx('hit');
  if(!t.hp){
-  sfx('snap');
   burst(t.x,(t.lane+.52)/3,t.color,21,false);
-  queue.push(t);
-  
-  historyLog.push({name:t.name+'击破',mask:wear()});
+  const after=wear();
+  queue.push({t,before:historyLog[historyLog.length-1].mask.slice(),after});
+  historyLog.push({name:t.name+'击破',mask:after,id:t.id});
   mana=Math.min(100,mana+12);
   if(!front(t.lane)){if(hold?.i===t.lane)hold=null;if(focus===t.lane)focus=-1}
- }else sfx('hit');
-}
-function startBreak(t){
- const mask=historyLog[historyLog.length-1-queue.length].mask.slice();
- breaking={t,start:elapsedAll,mask};
- const r=$('reaction');r.innerHTML='<b>✦ '+t.name+'击破 ✦</b>“'+t.line+'”';r.className=t.id===3?'open above':'open';
- for(let at of t.spots)burst(at[0],at[1],'#ffdb83',32,true,true);
- blinkEnd=elapsedAll+.48;nextBlink=elapsedAll+3.5;
+ }
 }
 function sim(dt){
  elapsedAll+=dt;
@@ -230,21 +235,12 @@ function sim(dt){
    }
   }
   army=army.filter(u=>u.hp>0&&u.x<1.09);
-  if(!towers.some(alive)){army=[];hold=null;endingAt=elapsedAll+1.72;}
+  if(!towers.some(alive)){army=[];hold=null;endingAt=elapsedAll+.36;}
   update();
  }
- if(breaking&&elapsedAll-breaking.start>=1.18){
-  breaking=null;$('reaction').className='';$('portrait').style.transform='';
- }
- if(!breaking&&queue.length)startBreak(queue.shift());
- if(breaking&&!reduce){
-  const t=breaking.t,pr=Math.min(1,(elapsedAll-breaking.start)/1.18);
-  const x=t.spots[0][0],y=t.spots[0][1],scale=1+Math.sin(Math.PI*pr)*.055;
-  $('portrait').style.transformOrigin=(t.spots.length>1?50:x*100)+'% '+y*100+'%';
-  $('portrait').style.transform='scale('+scale+')'
- }
- paint(breaking?breaking.mask:wear(),elapsedAll<blinkEnd);
- if(endingAt&&!breaking&&!queue.length&&elapsedAll>=endingAt)end();
+ if(queue.length){film.begin(queue.shift());return}
+ paint(wear(),elapsedAll<blinkEnd);
+ if(endingAt&&elapsedAll>=endingAt)end();
 }
 
 function burst(x,y,color,n,hero,shard=false){
@@ -346,7 +342,8 @@ function drawFx(dt){
 }
 function frame(now){
  const dt=Math.min(.05,Math.max(0,(now-previousFrame)*.001));previousFrame=now;
- if(mode==='play'){sim(dt);drawBoard();drawFx(dt)}
+ if(breaking){film.advance(dt)}
+ else if(mode==='play'){sim(dt);drawBoard();drawFx(breaking?0:dt)}
  requestAnimationFrame(frame);
 }
 function end(){
@@ -363,7 +360,7 @@ function openPanel(kind){
 }
 function menu(){
  openPanel('menu');
- content.innerHTML='<h2 id="panelTitle">战斗暂停</h2><b>角色画面占比</b><div class="row">'+layouts.map((r,i)=>'<button class="pick" data-ratio="'+r+'" aria-pressed="'+(layout===r)+'">'+['战场优先','均衡','角色优先'][i]+'<small>'+r+'%</small></button>').join('')+'</div><hr><p>选择兵种，<b>点一路派兵，长按连续出兵</b>。每路先打前塔，击倒五座塔就能看到女王的邀约。</p><p>剑士快攻，游侠远射，盾卫扛伤。魔力每秒回复 8，破塔再回 12。</p><div class="row"><button class="alt" id="preview">战甲预览</button><button class="alt" id="restart">'+icon('restart')+'重新开局</button></div><button class="primary" id="resume">继续战斗</button>';
+ content.innerHTML='<h2 id="panelTitle">战斗暂停</h2><b>角色画面占比</b><div class="row">'+layouts.map((r,i)=>'<button class="pick" data-ratio="'+r+'" aria-pressed="'+(layout===r)+'">'+['战场优先','均衡','角色优先'][i]+'<small>'+r+'%</small></button>').join('')+'</div><hr><p><b>点击派兵，长按连续出兵。</b>每次破甲会短暂停战，特写结束后自动继续。</p><p>剑士快攻，游侠远射，盾卫扛伤。魔力每秒回复 8，破塔再回 12。</p><div class="row"><button class="alt" id="preview">战甲与特写</button><button class="alt" id="restart">'+icon('restart')+'重新开局</button></div><button class="primary" id="resume">继续战斗</button>';
  $$('[data-ratio]').forEach(b=>b.onclick=()=>{layout=Number(b.dataset.ratio);size();dismiss();tell('角色区 '+Math.round(G.hh/G.h*100)+'% · 战场 '+G.bh+' px',900)});
  $('preview').onclick=()=>compare('preview');$('restart').onclick=reset;$('resume').onclick=dismiss;
 }
@@ -378,7 +375,7 @@ function compare(type){
   content.innerHTML='<h2 id="panelTitle">'+(playback?'破甲回放':'战甲预览')+'</h2>'+
   (playback?'<div class="strip"><button class="circle" id="previous" aria-label="上一帧">'+icon('left')+'</button><span class="readout">'+status+'</span><button class="circle" id="next" aria-label="下一帧">'+icon('left')+'</button></div>':
   '<div class="readout">'+status+'</div><div class="row">'+towers.map(t=>'<button class="pick" data-part="'+t.id+'" aria-pressed="'+viewSet[t.id]+'">'+t.name+'</button>').join('')+'</div>')+
-  '<div class="row">'+(playback?'':'<button class="alt" id="all">'+(viewSet.some(Boolean)?'卸下全部':'穿戴全部')+'</button>')+'<button class="primary" id="return">'+(playback?'返回结算':'返回战斗')+'</button></div>';
+  '<div class="row"><button class="alt" id="playCuts">'+(playback?'动态回放':'连看破甲')+'</button>'+(playback?'':'<button class="alt" id="all">'+(viewSet.some(Boolean)?'卸下全部':'穿戴全部')+'</button>')+'<button class="primary" id="return">'+(playback?'返回结算':'返回战斗')+'</button></div>';
   if(playback){
     $('previous').onclick=()=>{viewIdx=(viewIdx+historyLog.length-1)%historyLog.length;render()};
     $('next').onclick=()=>{viewIdx=(viewIdx+1)%historyLog.length;render()};
@@ -386,6 +383,7 @@ function compare(type){
     $$('[data-part]').forEach(b=>b.onclick=()=>{const i=+b.dataset.part;viewSet[i]=!viewSet[i];render()});
     $('all').onclick=()=>{viewSet.fill(!viewSet.some(Boolean));render()};
   }
+  $('playCuts').onclick=()=>film.preview(playback);
   $('return').onclick=dismiss;$('portrait').style.transform='';
   paint(playback?entry.mask:viewSet);
  }
@@ -393,7 +391,7 @@ function compare(type){
 }
 function dismiss(){
  $('modal').hidden=true;$('modal').className='';mode=uiFrom;viewSet=null;
- paint(breaking?breaking.mask:wear(),false);
+ paint(wear(),false);
  if(viewButton&&viewButton.focus)viewButton.focus({preventScroll:true});
 }
 async function boot(){
@@ -405,6 +403,7 @@ async function boot(){
   addEventListener('resize',size);new ResizeObserver(size).observe(game);
   if(query.get('view')==='armor')compare('preview');
   if(query.get('view')==='layout')menu();
+  if(query.get('view')==='break'){compare('preview');film.preview(false)}
   requestAnimationFrame(frame);
  }catch(err){console.error(err);$('loadNote').innerHTML='素材加载失败　<button onclick="location.reload()">点击重试</button>'}
 }

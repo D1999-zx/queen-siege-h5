@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#110f21">
-<title>攻陷女王 · 绯月之战</title>
+<title>攻陷女王 · 绯月之战 V1.1</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="queen.css">
+<link rel="stylesheet" href="queen.css?v=11">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
 <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3Z" fill="currentColor"/><path d="M16 8Q20 12 16 16M19 5Q25 12 19 19"/></symbol>
 <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3Z" fill="currentColor"/><path d="m16 9 6 6m-6 0 6-6"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4L20 12L6 20Z"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
 <symbol id="i-go" viewBox="0 0 24 24"><path d="m5 5 7 7-7 7m8-14 7 7-7 7" stroke-width="2.6"/></symbol>
@@ -32,7 +33,6 @@
    <div class="right"><button class="circle" id="sound" aria-label="音效"><svg><use href="#i-sound"/></svg></button>
    <button class="circle" id="pause" aria-label="暂停与布局"><svg><use href="#i-pause"/></svg></button></div>
   </div>
-  <div id="reaction" role="status"></div>
   <div id="tip">点击任一路派兵，长按连续出击</div>
 </section>
 <div id="battle" aria-label="三路战场">
@@ -68,8 +68,16 @@
   <div class="endbuttons"><button id="history" class="alt">破甲回放</button><button class="primary" id="again">再战一局</button></div>
  </div>
 </div>
+<section id="cut" hidden aria-label="破甲特写" role="dialog" aria-modal="true">
+ <canvas id="lens"></canvas>
+ <div class="filmControls"><button id="filmExit">退出预览</button><button class="circle" id="filmPause" aria-label="暂停特写"><svg><use href="#i-pause"/></svg></button></div>
+ <div id="caption" role="status"><div class="filmIndex"><i></i><span id="filmIndex"></span><i></i></div>
+ <h2 id="filmTitle"></h2><div id="filmLine"></div></div>
+ <div class="filmFoot"><span id="filmState"></span><span id="filmTrack"><i></i></span><button id="filmSkip">跳过 <svg><use href="#i-go"/></svg></button></div>
+</section>
 <div id="loading"><div class="rosette">✧</div><b>攻陷女王</b><p id="loadNote">正在集结军团…</p></div>
 </main>
-<script src="game.js"></script>
+<script src="scene.js?v=11"></script>
+<script src="game.js?v=11"></script>
 </body>
 </html>
