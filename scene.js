@@ -56,7 +56,7 @@ const film=(()=>{
   ctx=$('lens').getContext('2d');strip=$('filmTrack').firstElementChild;
   $('filmSkip').onclick=()=>{audioOn();finish(false)};
   $('filmPause').onclick=()=>{audioOn();pause(!breaking.paused)};
-  $('filmExit').onclick=()=>finish(true);
+  $('filmExit').onclick=()=>{if(standby)finish(true);else skipStage()};
  }
  function pause(value){
   if(!breaking)return;
@@ -80,6 +80,7 @@ const film=(()=>{
    for(const el of screenLocked)el.setAttribute('aria-hidden','true');
    // Keep the captured pointer on its original lane until the hand is lifted.
   }
+  $('filmExit').textContent=standby?'退出预览':'跳过本关';
   $('filmIndex').textContent=L[t.lane]+'   ·   '+String(after.filter(v=>!v).length).padStart(2,'0')+' / 05';
   $('filmTitle').textContent=t.name+'锁定';
   $('filmLine').textContent='“'+t.line+'”';
@@ -230,5 +231,5 @@ const film=(()=>{
   $('filmTitle').style.transform=reduce?'none':'scale('+(1+(rel>=0 ? .15*(1-ease(rel/.24)):0))+')';
   strip.style.transform='scaleX('+clamp(t/DURATION)+')';
  }
- return {bind,begin,render,preview,pause,advance};
+ return {bind,begin,render,preview,pause,advance,stopLive(){if(!standby)finish(true)}};
 })();

@@ -91,7 +91,7 @@ function makeTower(t){
  $('road'+t.lane).querySelector('.path').style.width=([1,2,0][stage]===t.lane?'48%':'32%');t.line=cueLines[person().key][8+t.id];$('mark'+t.id).style.bottom=((2-t.lane)*100/3+1)+'%';return t
 }
 function castReset(){
- powerUntil=-1;nextSkill=3.2;lastCue={};lastPaint='';$('inspect').querySelector('b').textContent=person().name+' · 第'+(stage+1)+'关';
+ demoRecord=null;powerUntil=-1;nextSkill=3.2;lastCue={};lastPaint='';$('inspect').querySelector('b').textContent=person().name+' · 第'+(stage+1)+'关';
  $('picture').setAttribute('aria-label',person().name+'的战甲');
  game.style.setProperty('--heroArt','url("'+media(rolePaths(role).armor)+'")');theme();
 }
@@ -124,7 +124,7 @@ function layers(active){
  $('ending').inert=!!active
 }
 function home(){
- stopVoice();hold=null;mode='lobby';$('modal').hidden=true;$('modal').className='';$('ending').hidden=true;tell('');
+ demoRecord=null;stopVoice();hold=null;mode='lobby';$('modal').hidden=true;$('modal').className='';$('ending').hidden=true;tell('');
  layers('lobby');drawLobby();
 }
 function drawLobby(){
@@ -153,20 +153,37 @@ async function startBattle(){
   $('loading').hidden=true;home();$('reward').textContent='立绘加载失败，请重新挑战'
  }
 }
-function completeStage(){
- const key=stageKey(),old=progress[key],c=person();
- const best=Math.min(old?.best||Infinity,elapsed);
- progress[key]={best,runs:(old?.runs||0)+1,seen:old?.seen||0};save();react(13);
- const root=$('ending');background(root,poster(role,stage));
- root.querySelector('.eyebrow').textContent=c.name+'　✦　'+c.levels[stage]+'　✦　第 '+progress[key].runs+' 次通关';
- root.querySelector('h1').textContent=old?'再度攻陷':'五塔尽破';
- root.querySelector('p').textContent=storageOK?'“'+cueLines[c.key][13]+'”':'浏览器限制存储，进度仅本次有效';
- $('watch').innerHTML=icon('play')+(old?'回看':'新解锁')+(stage===2?'互动片':'短片')+'《'+c.films[stage]+'》';
+// Demo endings use a transient record, even for a previously cleared stage.
+let demoRecord=null;
+function skipStage(){
+ const paused=mode==='modal'&&uiFrom==='play'&&$('modal').classList.contains('menu');
+ if(mode!=='play'&&mode!=='lobby'&&!paused)return;
+ const cleared=mode!=='lobby'&&!towers.some(alive);
+ keepChoice();stopVoice();audioOn();hold=null;tell('');
+ if(breaking)film.stopLive();
+ queue=[];endingAt=0;boltsReset();$('modal').hidden=true;$('modal').className='';
+ layers(null);end(!cleared)
+}
+function completeStage(demo){
+ const key=stageKey(),old=progress[key],c=person(),root=$('ending');
+ demoRecord=demo?{seen:0}:null;
+ if(!demo){
+  progress[key]={best:Math.min(old?.best||Infinity,elapsed),runs:(old?.runs||0)+1,seen:old?.seen||0};
+  save();react(13)
+ }
+ background(root,poster(role,stage));
+ root.querySelector('.eyebrow').textContent=c.name+'　✦　'+c.levels[stage]+'　✦　'+(demo?'演示模式':'第 '+progress[key].runs+' 次通关');
+ root.querySelector('h1').textContent=demo?'已跳过本关':old?'再度攻陷':'五塔尽破';
+ root.querySelector('p').textContent=demo?'可直接观看剧情，演示不计入战绩':storageOK?'“'+cueLines[c.key][13]+'”':'浏览器限制存储，进度仅本次有效';
+ $('record').hidden=demo;$('history').hidden=demo;$('nextDemo').hidden=!demo||stage===2;
+ $('again').textContent=demo?'挑战本关':'重打本关';
+ $('watch').innerHTML=icon('play')+(demo?'观看':old?'回看':'新解锁')+(stage===2?'互动片':'短片')+'《'+c.films[stage]+'》';
  $('advance').textContent=stage<2?'挑战下一关 · '+c.levels[stage+1]+'  ›':'进入女王影集  ›';
- return best
+ return progress[key]?.best
 }
 function showEntry(){
- if(query.get('view')==='album')openShelf();
+ if(query.get('view')==='demo')skipStage();
+ else if(query.get('view')==='album')openShelf();
  else if(!query.has('layout')&&!['battle','armor','break','layout'].includes(query.get('view')))home()
 }
 async function initCast(){
@@ -177,6 +194,8 @@ async function initCast(){
  $('roster').innerHTML=cast.map((c,i)=>'<button data-role="'+c.key+'" aria-label="'+c.name+'"><i></i><span>'+c.name+'</span></button>').join('');
  $$('#roster button').forEach((b,i)=>{background(b.firstChild,rolePaths(i).armor);b.onclick=()=>chooseRole(i)});
  $('backRole').onclick=()=>chooseRole(role-1);$('nextRole').onclick=()=>chooseRole(role+1);
+ $('lobbySkip').onclick=$('battleSkip').onclick=skipStage;
+ $('nextDemo').onclick=()=>{if(mode!=='won'||!demoRecord||stage>=2)return;stage++;keepChoice();sfx('select');completeStage(true)};
  $('toHome').onclick=home;$('start').onclick=startBattle;$('music').onclick=toggleSound;$('openAlbum').onclick=openShelf;
  $('albumBack').onclick=home;$('watch').onclick=()=>openMovie(role,stage);
  $('advance').onclick=()=>{if(stage===2)openShelf();else{stage++;startBattle()}};
@@ -185,7 +204,7 @@ async function initCast(){
  bindPlayer();syncButtons();preloadVoice(role)
 }
 
-let movieRole=0,movieStage=0,playId=0,shelfScroll=0;
+let movieRecord,movieRole=0,movieStage=0,playId=0,shelfScroll=0;
 function openShelf(restore=false){
  stopVoice();mode='album';layers('album');$('ending').hidden=true;
  $('albumCount').textContent=Object.keys(progress).length+' / 9';
@@ -202,7 +221,8 @@ function openShelf(restore=false){
  });$('shelf').scrollTop=restore===true?shelfScroll:0
 }
 function openMovie(i,j){
- if(!progress[stageKey(i,j)])return;
+ movieRecord=mode==='won'&&demoRecord?demoRecord:progress[stageKey(i,j)];
+ if(!movieRecord)return;
  fromTheatre=mode;movieRole=i;movieStage=j;shelfScroll=$('shelf').scrollTop;
  stopVoice();mode='movie';layers('theatre');playClip(j)
 }
@@ -222,8 +242,8 @@ function playClip(idx){
 function movieEnd(){
  if(mode!=='movie')return;
  const idx=clipIndex,c=cast[movieRole],area=$('decisions');
- const record=progress[stageKey(movieRole,movieStage)];
- if(idx>=3){record.seen|=(1<<(idx-3));save()}
+ const record=movieRecord;
+ if(idx>=3){record.seen|=(1<<(idx-3));if(record!==demoRecord)save()}
  $('captions').textContent='';$('videoCenter').hidden=true;area.hidden=false;
  if(idx===2){
   area.innerHTML='<h3>你想怎么回应？</h3>'+c.choices.map((line,j)=>'<button class="alt choice" data-pick="'+j+'">'+line+((record.seen&(1<<j))?'　✓':'')+'</button>').join('');

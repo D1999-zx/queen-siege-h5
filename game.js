@@ -351,9 +351,10 @@ function frame(now){
  else if(mode==='play'){sim(dt);drawBoard();drawFx(breaking?0:dt)}
  requestAnimationFrame(frame);
 }
-function end(){
+function end(demo=false){
  mode='won';hold=null;sfx('win');$('ending').hidden=false;
- const high=completeStage();
+ const high=completeStage(demo);
+ if(demo)return;
  $('record').textContent='用时 '+elapsed.toFixed(1)+' 秒　·　出兵 '+orders+' 次　·　最快 '+Math.min(elapsed,high||elapsed).toFixed(1)+' 秒';
 }
 const content=$('panelContent');
@@ -364,9 +365,10 @@ function openPanel(kind){
 }
 function menu(){
  openPanel('menu');
- content.innerHTML='<h2 id="panelTitle">战斗暂停</h2><b>角色画面占比</b><div class="row">'+layouts.map((r,i)=>'<button class="pick" data-ratio="'+r+'" aria-pressed="'+(layout===r)+'">'+['战场优先','均衡','角色优先'][i]+'<small>'+r+'%</small></button>').join('')+'</div><hr><p><b>点击派兵，长按连续出兵。</b>每次破甲会短暂停战，特写结束后自动继续。</p><p>剑士快攻，游侠远射，盾卫扛伤。魔力每秒回复 8，破塔再回 12。</p><div class="row"><button class="alt" id="preview">战甲与特写</button><button class="alt" id="restart">'+icon('restart')+'重新开局</button></div><button class="primary" id="resume">继续战斗</button>';
+ content.innerHTML='<h2 id="panelTitle">战斗暂停</h2><b>角色画面占比</b><div class="row">'+layouts.map((r,i)=>'<button class="pick" data-ratio="'+r+'" aria-pressed="'+(layout===r)+'">'+['战场优先','均衡','角色优先'][i]+'<small>'+r+'%</small></button>').join('')+'</div><hr><p><b>点击派兵，长按连续出兵。</b>每次破甲会短暂停战，特写结束后自动继续。</p><p>剑士快攻，游侠远射，盾卫扛伤。魔力每秒回复 8，破塔再回 12。</p><div class="row"><button class="alt" id="preview">战甲与特写</button><button class="alt" id="restart">'+icon('restart')+'重新开局</button></div><div class="row continueActions"><button class="primary" id="resume">继续战斗</button><button class="alt" id="pauseSkip">跳过本关 <svg><use href="#i-go"/></svg></button></div>';
  $$('[data-ratio]').forEach(b=>b.onclick=()=>{layout=Number(b.dataset.ratio);size();dismiss();tell('角色区 '+Math.round(G.hh/G.h*100)+'% · 战场 '+G.bh+' px',900)});
  content.insertAdjacentHTML('beforeend','<button class="leave" id="leave">退出本局，返回选角</button>');$('leave').onclick=home;
+ $('pauseSkip').onclick=skipStage;
  $('preview').onclick=()=>compare('preview');$('restart').onclick=startBattle;$('resume').onclick=dismiss;
 }
 function compare(type){
